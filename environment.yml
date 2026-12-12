@@ -1,0 +1,25 @@
+# Linux x86_64 / NVIDIA. Run on a node where the GPU driver is visible.
+# mamba env create -f environment.yml
+# mamba activate miniMVI
+# python -m pip install --no-index --no-build-isolation --no-deps -e .
+name: miniMVI
+channels:
+  - conda-forge
+  - nodefaults
+dependencies:
+  - python=3.11
+  - pip
+  - setuptools>=68,<81
+  - wheel
+  - numpy=1.26.4
+  - scipy=1.13.1
+  - pandas=2.3.*
+  - scikit-learn=1.6.*
+  - matplotlib-base=3.9.*
+  - threadpoolctl>=3.5
+  - anndata=0.10.9
+  - zarr<3
+  - scanpy=1.10.3
+  - scikit-misc>=0.3.1,<0.6
+  # Require a CUDA build; leave the minor runtime to the solver.
+  - "pytorch=2.7.1=cuda*"

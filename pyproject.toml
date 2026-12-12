@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "miniMVI"
+version = "0.2.0"
+description = "Three-view full-cohort integration and cell-type identifiability"
+readme = "README.md"
+requires-python = ">=3.9"
+dependencies = ["numpy", "scipy", "pandas", "scikit-learn", "threadpoolctl", "matplotlib"]
+
+[project.optional-dependencies]
+train = ["torch>=1.13", "scanpy>=1.9", "scikit-misc"]
+
+[project.scripts]
+minimvi = "minimvi.cli:main"
+
+[tool.setuptools]
+packages = ["minimvi"]

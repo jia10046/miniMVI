@@ -1,0 +1,15 @@
+{
+  "input_root": "../data/mouse/matrices",
+  "meta_root": "../data/mouse/meta",
+  "output_dir": "../results/mouse_fullcell_poisson_k12_z32",
+  "label_column": "Subtype",
+  "min_genes_per_cell": 0,
+  "min_cells_per_type": 30,
+  "hvg_min_cells": 10,
+  "hvg_n_top": 2000,
+  "graph_k": 12,
+  "graph_pcs": 30,
+  "latent_dim": 32,
+  "epochs": 1000,
+  "seed": 42
+}

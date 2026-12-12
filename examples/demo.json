@@ -1,0 +1,10 @@
+{
+  "input_root": "mouse_demo/matrices",
+  "meta_root": "mouse_demo/meta",
+  "output_dir": "../results/demo",
+  "samples": ["DemoMouse"],
+  "hvg_n_top": 64,
+  "epochs": 12,
+  "device": "cpu",
+  "threads": 2
+}
