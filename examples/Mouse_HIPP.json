@@ -1,9 +1,9 @@
 {
-  "input_root": "../data/mouse/matrices",
-  "meta_root": "../data/mouse/meta",
-  "output_dir": "../results/mouse_fullcell_poisson_k12_z32",
+  "input_root": ".",
+  "meta_root": "Mouse_HIPP",
+  "output_dir": "../results",
+  "samples": ["Mouse_HIPP"],
   "label_column": "Subtype",
-  "min_genes_per_cell": 0,
   "min_cells_per_type": 30,
   "hvg_min_cells": 10,
   "hvg_n_top": 2000,

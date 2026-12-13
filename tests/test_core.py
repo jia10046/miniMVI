@@ -1,5 +1,8 @@
 import unittest
 from pathlib import Path
+from tempfile import TemporaryDirectory
+from scipy.io import mmwrite
+from scipy.sparse import coo_matrix
 import numpy as np
 
 from minimvi.cli import DEFAULT
@@ -9,17 +12,25 @@ from minimvi.scores import template_scores
 
 
 class CoreTests(unittest.TestCase):
-    def test_demo_alignment(self):
-        root = Path(__file__).resolve().parents[1]/"examples"/"mouse_demo"
-        views = {v:root/"matrices"/"DemoMouse"/"SC_output"/v for v in VIEWS}
-        _, cells = cohort(views,root/"meta"/"DemoMouse_meta.csv",DEFAULT)
-        self.assertEqual(cells.shape,(144,2))
-        self.assertTrue(cells.barcode.is_monotonic_increasing)
-        from minimvi.data import ids, matrix
-        for path in views.values():
-            axis = ids(path,"barcodes.tsv")
-            self.assertFalse(axis.is_monotonic_increasing)
-            self.assertEqual((aligned(path,cells)[0] != matrix(path)[axis.get_loc("cell_000")]).nnz,0)
+    def test_alignment(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            meta = root / "labels.csv"
+            meta.write_text("barcode,Subtype\na,A\nb,B\nc,B\nd,A\n", encoding="utf8")
+            views = {v: root / v for v in VIEWS}
+            # One cell is absent in one view. Columns use a different order per view.
+            for path, order in zip(views.values(), ("dbac", "cab", "bcda")):
+                path.mkdir()
+                (path / "barcodes.tsv").write_text("\n".join(order), encoding="utf8")
+                (path / "features.tsv").write_text("f1\nf2\n", encoding="utf8")
+                values = [[1 + "abcd".index(b) for b in order], [0] * len(order)]
+                mmwrite(str(path / "matrix.mtx"), coo_matrix(values))
+            _, cells = cohort(views, meta, {**DEFAULT, "min_cells_per_type": 1})
+            self.assertEqual(cells.barcode.tolist(), ["a", "b", "c"])
+            self.assertEqual(cells.celltype.tolist(), ["A", "B", "B"])
+            for path in views.values():
+                np.testing.assert_array_equal(aligned(path, cells).toarray(),
+                                              [[1, 0], [2, 0], [3, 0]])
 
     def test_templates(self):
         b=np.diag([3.,4.])

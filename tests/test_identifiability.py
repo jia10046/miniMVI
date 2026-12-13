@@ -85,12 +85,26 @@ class IdentifiabilityTests(unittest.TestCase):
 
     def test_independent_mtx(self):
         self.assertEqual(STAGES, ("prepare", "weights", "graph", "train", "evaluate"))
-        demo = Path(__file__).resolve().parents[1] / "examples" / "demo.json"
-        main(["identifiability", "--config", str(demo), "--view", "exon",
+        sample = self.root / "test_sample"
+        folder = sample / "SC_output" / "exon"
+        folder.mkdir(parents=True)
+        (folder / "features.tsv").write_text("f1\nf2\n", encoding="utf8")
+        (folder / "barcodes.tsv").write_text("a\nb\nc\nd\n", encoding="utf8")
+        import gzip
+        with gzip.open(folder / "matrix.mtx.gz", "wt") as f:
+            f.write("%%MatrixMarket matrix coordinate integer general\n"
+                    "2 4 6\n1 1 1\n2 2 1\n1 3 1\n2 3 2\n1 4 3\n2 4 1\n")
+        (sample / "test_sample_meta.csv").write_text(
+            "barcode,Subtype\na,A\nb,B\nc,C\nd,D\n", encoding="utf8")
+        config = self.root / "test.json"
+        config.write_text(json.dumps(dict(input_root=".", meta_root="test_sample",
+                                          samples=["test_sample"], output_dir="unused",
+                                          min_cells_per_type=30)), encoding="utf8")
+        main(["identifiability", "--config", str(config), "--view", "exon",
               "--output-dir", str(self.out), "--no-plots"])
-        dest = self.out / "DemoMouse" / "identifiability_exon"
+        dest = self.out / "test_sample" / "identifiability_exon"
         frame = table(dest, "identifiability")
-        self.assertEqual(int(frame.loc[frame.metric == "I_min", "n_cells"].item()), 144)
+        self.assertEqual(int(frame.loc[frame.metric == "I_min", "n_cells"].item()), 4)
         pairs = frame.loc[frame.metric == "H", "value"].to_numpy(float)
         self.assertEqual(len(pairs), 6)
         _, _, _, _, h = read_panels(dest)

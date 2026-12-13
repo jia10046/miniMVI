@@ -1,4 +1,4 @@
-"""Exercise a fresh installation using only bundled synthetic inputs."""
+"""Check a miniMVI installation on Mouse_HIPP with a short training run."""
 import argparse
 import json
 import os
@@ -18,8 +18,8 @@ def require(ok, reason):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--device", choices=("cpu", "cuda"), default="cuda",
-                        help="Device for the sparse propagation check and the demo (default cuda)")
-    parser.add_argument("--output-root", type=Path, default=ROOT / "results" / "server_tests",
+                        help="Device for the sparse propagation check and Mouse_HIPP (default cuda)")
+    parser.add_argument("--output-root", type=Path, default=ROOT / "results" / "installation_checks",
                         help="A fresh subdirectory is created for every test")
     args = parser.parse_args()
     os.environ.setdefault("MPLBACKEND", "Agg")
@@ -46,34 +46,37 @@ def main():
     require(torch.allclose(y, x) and torch.allclose(x.grad, torch.ones_like(x)),
             "Sparse propagation or gradient check failed")
     print("[OK] sparse forward/backward:", args.device, flush=True)
-    subprocess.run([sys.executable, "-m", "unittest", "discover", "-s", "tests", "-v"],
+    subprocess.run([sys.executable, "-B", "-m", "unittest", "discover", "-s", "tests", "-v"],
                    check=True, cwd=ROOT)
 
     folder = args.output_root.resolve()
     folder.mkdir(parents=True, exist_ok=True)
     out = Path(mkdtemp(prefix=args.device + "_", dir=folder))
     print("[TEST OUTPUT]", out, flush=True)
-    example = ROOT / "examples" / "demo.json"
+    example = ROOT / "examples" / "Mouse_HIPP.json"
     cfg = json.loads(example.read_text(encoding="utf8"))
     for key in ("input_root", "meta_root"):
         cfg[key] = str((example.parent / cfg[key]).resolve())
-    cfg.update(device=args.device, output_dir=str(out))
+    # Check the whole path quickly without producing benchmark results.
+    cfg.update(device=args.device, output_dir=str(out), epochs=1,
+               hvg_n_top=256, kmeans_n_init=2, threads=2)
     config = out / "test_config.json"
     config.write_text(json.dumps(cfg, indent=2), encoding="utf8")
-    sample = out / "DemoMouse"
+    sample = out / cfg["samples"][0]
 
-    minimvi(["identifiability", "--config", str(config), "--view", "gene", "--formats", "png,pdf"])
+    minimvi(["identifiability", "--config", str(config), "--view", "gene",
+             "--min-cells-per-type", "30", "--formats", "png,pdf"])
     ident = sample / "identifiability_gene"
     table = pd.read_csv(ident / "identifiability.tsv", sep="\t")
     require(set(table.level) == {"global", "directional", "pairwise", "single_type"},
             "Missing identifiability level")
-    require((table.metric == "H").sum() == 6 and (table.metric == "I_type").sum() == 4,
-            "Expected four types and six distinct pairs")
+    require((table.metric == "H").sum() == 136 and (table.metric == "I_type").sum() == 17,
+            "Expected 17 types and 136 distinct pairs")
     for name in ("fig2d_loadings", "fig2e_hellinger"):
         for ext in ("png", "pdf"):
             path = ident / "figures_png_pdf" / f"{name}.{ext}"
             require(path.is_file() and path.stat().st_size > 0, f"Missing {path}")
-    print("[OK] identifiability: 4 levels, 6 pairs, PNG + PDF", flush=True)
+    print("[OK] identifiability: 4 levels, 136 pairs, PNG + PDF", flush=True)
 
     minimvi(["run", "--config", str(config)])
     weights = pd.read_csv(sample / "weights" / "weights.tsv", sep="\t")
@@ -82,14 +85,14 @@ def main():
     scores = pd.read_csv(sample / "evaluate" / "clustering_metrics.tsv", sep="\t")
     require(len(weights) == 3 and (weights.weight > 0).all() and np.isclose(weights.weight.sum(), 3),
             "Expected three positive weights summing to 3")
-    require(graph.shape == (144, 12) and np.array_equal(graph[:, 0], np.arange(144)),
+    require(graph.shape == (11278, 12) and np.array_equal(graph[:, 0], np.arange(11278)),
             "Unexpected graph or center indices")
-    require(z.shape == (144, 32) and np.isfinite(z).all(), "Invalid latent array")
+    require(z.shape == (11278, 32) and np.isfinite(z).all(), "Invalid latent array")
     require(set(scores.method) == {"miniMVI", "gene_PCA", "exon_PCA", "isoform_PCA", "concat_PCA"}
             and np.isfinite(scores[["ARI", "NMI", "AMI", "Completeness", "FMI"]]).all().all(),
             "Missing or non-finite clustering metrics")
     print(scores.to_string(index=False))
-    print(f"[PASS] miniMVI device={args.device} cells=144 K=12 latent=32 results={out}", flush=True)
+    print(f"[PASS] miniMVI device={args.device} cells=11278 K=12 latent=32 results={out}", flush=True)
 
 
 if __name__ == "__main__":
